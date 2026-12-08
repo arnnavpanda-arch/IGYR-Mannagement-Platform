@@ -441,10 +441,18 @@ def get_full_db(force_refresh: bool = False) -> Dict[str, Any]:
             return [_parse_row(cols, r) for r in raw_rows]
         return []
 
-    # 1. System Config (Logo)
+    # 1. System Config (Logo & Site Settings)
     config_rows = _extract_rows(0)
     config_dict = {r["key"]: r["value"] for r in config_rows}
     logo = config_dict.get("logo", "")
+    site_settings = {
+        "about_text": config_dict.get("about_text", ""),
+        "privacy_text": config_dict.get("privacy_text", ""),
+        "policies_text": config_dict.get("policies_text", ""),
+        "social_instagram": config_dict.get("social_instagram", ""),
+        "social_facebook": config_dict.get("social_facebook", ""),
+        "social_linkedin": config_dict.get("social_linkedin", ""),
+    }
 
     # 2. Users
     users_rows = _extract_rows(1)
@@ -608,6 +616,7 @@ def get_full_db(force_refresh: bool = False) -> Dict[str, Any]:
 
     return {
         "logo": logo,
+        "siteSettings": site_settings,
         "users": users,
         "insts": insts,
         "classes": classes,
@@ -639,13 +648,21 @@ def save_full_db(data: Dict[str, Any]) -> None:
 
     batch = []
 
-    # 1. Logo
+    # 1. Logo & Site Settings
     logo = data.get("logo", "")
     if logo:
         batch.append((
             "INSERT INTO system_config (key, value) VALUES ('logo', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value;",
             [logo]
         ))
+    site_settings = data.get("siteSettings")
+    if isinstance(site_settings, dict):
+        for skey in ("about_text", "privacy_text", "policies_text", "social_instagram", "social_facebook", "social_linkedin"):
+            if skey in site_settings:
+                batch.append((
+                    "INSERT INTO system_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value;",
+                    [skey, str(site_settings.get(skey) or "")]
+                ))
 
     # 2. Users
     for u in incoming_users:
@@ -1127,4 +1144,30 @@ def delete_announcement(ann_id: Optional[Any] = None, inst: Optional[str] = None
         execute("DELETE FROM announcements WHERE inst = ? AND text = ?;", [inst.strip(), text.strip()])
         return True
     return False
+
+SITE_SETTING_KEYS = (
+    "about_text",
+    "privacy_text",
+    "policies_text",
+    "social_instagram",
+    "social_facebook",
+    "social_linkedin",
+)
+
+def save_site_settings(settings: Dict[str, Any]) -> Dict[str, str]:
+    """Persist platform info texts (About, Privacy, Policies) and social links into system_config."""
+    stmts = []
+    saved: Dict[str, str] = {}
+    for key in SITE_SETTING_KEYS:
+        if key in settings:
+            val = str(settings.get(key) or "").strip()
+            stmts.append((
+                "INSERT INTO system_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value;",
+                [key, val]
+            ))
+            saved[key] = val
+    if stmts:
+        execute_batch(stmts)
+        invalidate_db_cache()
+    return saved
 

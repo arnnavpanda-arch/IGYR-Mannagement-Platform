@@ -4,10 +4,12 @@ IGYR Smart Platform - Python Backend Server with Turso Cloud Database
 """
 
 import json
+import math
 import os
 import sys
 import time
 import secrets
+import threading
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -21,6 +23,12 @@ BASE_DIR = Path(__file__).resolve().parent
 
 # In-memory OTP storage for password reset: { email_lower: { otp, user_id, role, name, expires_at, verified } }
 OTP_STORE = {}
+
+# In-memory login rate limiter: 3 consecutive failed attempts -> 3-minute (180s) lockout
+LOGIN_LOCK_SECONDS = 180
+LOGIN_MAX_FAILS = 3
+LOGIN_RATE_LIMIT = {}
+LOGIN_RATE_LOCK = threading.Lock()
 
 def mask_email(email: str) -> str:
     """Mask email for privacy e.g. a***b@gmail.com"""
@@ -39,6 +47,16 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
         if directory is None:
             directory = str(BASE_DIR)
         super().__init__(*args, directory=directory, **kwargs)
+
+    def _get_client_ip(self):
+        """Determine client IP safely across local and reverse-proxied deployments."""
+        if hasattr(self, "headers") and self.headers:
+            xff = self.headers.get("X-Forwarded-For", "").strip()
+            if xff:
+                return xff.split(",")[0].strip()
+        if hasattr(self, "client_address") and self.client_address:
+            return str(self.client_address[0])
+        return "unknown"
 
     def _normalize_path(self):
         req_path = self.path
@@ -125,6 +143,23 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
                 self._send_json({"status": "error", "error": str(e)}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
             return
 
+        # Check current login rate-limit status for client IP
+        if path == "/api/auth/login-status":
+            client_ip = self._get_client_ip()
+            now = time.time()
+            locked = False
+            retry_after = 0
+            with LOGIN_RATE_LOCK:
+                entry = LOGIN_RATE_LIMIT.get(client_ip)
+                if entry and entry.get("locked_until", 0) > now:
+                    locked = True
+                    retry_after = max(1, int(math.ceil(entry["locked_until"] - now)))
+                elif entry and entry.get("locked_until", 0) > 0:
+                    entry["locked_until"] = 0.0
+                    entry["fails"] = 0
+            self._send_json({"ok": True, "locked": locked, "retry_after": retry_after})
+            return
+
         # Full Database State Sync
         if path == "/api/db":
             try:
@@ -150,8 +185,25 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
     def _handle_post(self, path, parsed):
         body = self._read_json_body()
 
-        # Auth: Login
+        # Auth: Login with 3-attempt -> 3-minute rate-limit lockout
         if path == "/api/auth/login":
+            client_ip = self._get_client_ip()
+            now = time.time()
+            with LOGIN_RATE_LOCK:
+                entry = LOGIN_RATE_LIMIT.setdefault(client_ip, {"fails": 0, "locked_until": 0.0})
+                if entry["locked_until"] > now:
+                    remaining = max(1, int(math.ceil(entry["locked_until"] - now)))
+                    self._send_json({
+                        "ok": False,
+                        "locked": True,
+                        "retry_after": remaining,
+                        "error": "Too many failed attempts."
+                    }, status=HTTPStatus.TOO_MANY_REQUESTS)
+                    return
+                if entry["locked_until"] > 0:
+                    entry["locked_until"] = 0.0
+                    entry["fails"] = 0
+
             uid = body.get("uid", "").strip()
             pw = body.get("pw", "").strip()
             if not uid or not pw:
@@ -160,8 +212,24 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
             try:
                 user = turso_db.authenticate_user(uid, pw)
                 if user:
+                    with LOGIN_RATE_LOCK:
+                        LOGIN_RATE_LIMIT.pop(client_ip, None)
                     self._send_json({"ok": True, "user": user})
                 else:
+                    with LOGIN_RATE_LOCK:
+                        entry = LOGIN_RATE_LIMIT.setdefault(client_ip, {"fails": 0, "locked_until": 0.0})
+                        entry["fails"] += 1
+                        if entry["fails"] >= LOGIN_MAX_FAILS:
+                            entry["locked_until"] = time.time() + LOGIN_LOCK_SECONDS
+                            entry["fails"] = 0
+                            self._send_json({
+                                "ok": False,
+                                "locked": True,
+                                "retry_after": LOGIN_LOCK_SECONDS,
+                                "error": "Too many failed attempts."
+                            }, status=HTTPStatus.TOO_MANY_REQUESTS)
+                            return
+                    # Strictly show only invalid credentials message on attempts 1 and 2 (no warning!)
                     self._send_json({"ok": False, "error": "Invalid ID or password."}, status=HTTPStatus.UNAUTHORIZED)
             except Exception as e:
                 self._send_json({"ok": False, "error": str(e)}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
@@ -321,6 +389,15 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
             try:
                 turso_db.save_full_db(body)
                 self._send_json({"ok": True, "message": "Saved to Turso cloud successfully.", "version": turso_db._DB_VERSION})
+            except Exception as e:
+                self._send_json({"ok": False, "error": str(e)}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
+
+        # Save Super Admin Site Settings (About, Privacy, Policies & Social Links)
+        if path == "/api/site-settings":
+            try:
+                saved = turso_db.save_site_settings(body if isinstance(body, dict) else {})
+                self._send_json({"ok": True, "settings": saved, "version": turso_db._DB_VERSION})
             except Exception as e:
                 self._send_json({"ok": False, "error": str(e)}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
             return

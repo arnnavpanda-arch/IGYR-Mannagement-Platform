@@ -2,6 +2,7 @@
 const $=s=>document.querySelector(s);
 let db=JSON.parse(localStorage.getItem('igyr')||'null')||{logo:'',users:[{id:'igyr',pw:'cutiee',role:'admin',name:'Super Admin'}],insts:[],classes:[],subjects:[],students:[],att:[],pays:[],tt:[],mats:[],ann:[],exams:[],res:[],bills:[]};
 if(!db.bills) db.bills = [];
+if(!db.siteSettings) db.siteSettings = {};
 let U=null, tab=null;
 let lastDbSnapshot=JSON.stringify(db);
 let pendingSyncRender=false;
@@ -45,6 +46,7 @@ function isUserEditingForm(){
   // If only searching students/classes, do not block real-time background sync
   if(active.id==='stuSearch'||active.id==='classSearch') return false;
   const tag=active.tagName;
+  if(active.id && active.id.startsWith('set_')) return true;
   if(tag==='INPUT'||tag==='TEXTAREA'){
     if(active.type==='date'||active.type==='button'||active.type==='submit'||active.type==='checkbox'||active.type==='radio') return false;
     return (active.value && active.value.trim().length > 0);
@@ -54,6 +56,7 @@ function isUserEditingForm(){
 
 function applyDashboardSync(force=false){
   setLogo();
+  if(typeof syncPublicFooter === 'function') syncPublicFooter();
   if(typeof U!=='undefined'&&U){
     if(!U.inst){
       U.inst=getUserInstId(U);
@@ -954,10 +957,261 @@ function setLogo(){
 }
 setLogo();
 
+/* ---------- Public Footer, Super Admin Content & Social Links ---------- */
+const DEFAULT_SITE_TEXTS = {
+  about: 'IGYR Smart Platform is an all-in-one digital management portal for educational institutes, faculty members, and students.',
+  privacy: 'Data is stored securely for institute operations and session authentication. We do not sell or share personal records with unauthorized third parties.',
+  policies: 'Use this portal strictly for authorized educational and institute management activities, and keep your login credentials confidential.'
+};
+
+function getSiteSettings(){
+  const s = (db && db.siteSettings) ? db.siteSettings : {};
+  return {
+    about_text: (s.about_text || '').trim() || DEFAULT_SITE_TEXTS.about,
+    privacy_text: (s.privacy_text || '').trim() || DEFAULT_SITE_TEXTS.privacy,
+    policies_text: (s.policies_text || '').trim() || DEFAULT_SITE_TEXTS.policies,
+    social_instagram: (s.social_instagram || '').trim(),
+    social_facebook: (s.social_facebook || '').trim(),
+    social_linkedin: (s.social_linkedin || '').trim()
+  };
+}
+
+function normalizeSocialUrl(raw){
+  const v = String(raw || '').trim();
+  if(!v) return '';
+  if(/^(javascript|data|vbscript):/i.test(v)) return '';
+  if(/^https?:\/\//i.test(v)) return v;
+  return 'https://' + v.replace(/^\/+/, '');
+}
+
+function syncPublicFooter(){
+  const s = getSiteSettings();
+  const mapping = [
+    ['footIgLink', s.social_instagram, 'Instagram'],
+    ['footFbLink', s.social_facebook, 'Facebook'],
+    ['footLiLink', s.social_linkedin, 'LinkedIn']
+  ];
+  mapping.forEach(([id, rawUrl, label]) => {
+    const el = document.getElementById(id);
+    if(!el) return;
+    const clean = normalizeSocialUrl(rawUrl);
+    if(clean){
+      el.setAttribute('href', clean);
+      el.dataset.url = clean;
+      el.setAttribute('title', label);
+    } else {
+      el.setAttribute('href', '#');
+      el.dataset.url = '';
+      el.setAttribute('title', label + ' (link not configured yet)');
+    }
+  });
+}
+
+function handleSocialLinkClick(el, name){
+  const url = (el && el.dataset && el.dataset.url) ? el.dataset.url : '';
+  if(!url){
+    uiToast(`${name} link has not been added yet by Super Admin.`, 'info');
+    return false;
+  }
+  return true;
+}
+
+function openPublicDocModal(kind){
+  const s = getSiteSettings();
+  const titles = {
+    about: 'About Platform',
+    privacy: 'Privacy Policy',
+    policies: 'Policies & Terms'
+  };
+  const bodyMap = {
+    about: s.about_text,
+    privacy: s.privacy_text,
+    policies: s.policies_text
+  };
+  uiAlert(titles[kind] || 'Information', bodyMap[kind] || '');
+}
+syncPublicFooter();
+
+/* ---------- Login Rate Limiting (3 continuous fails -> 3-min lock) ---------- */
+const LOGIN_LOCK_KEY = 'igyr_login_lock';
+const LOGIN_MAX_FAILS = 3;
+const LOGIN_LOCK_MS = 180000;
+let loginCountdownTimer = null;
+
+function getLoginLockState(){
+  try{
+    const parsed = JSON.parse(localStorage.getItem(LOGIN_LOCK_KEY) || 'null');
+    if(parsed && typeof parsed === 'object'){
+      return { fails: +parsed.fails || 0, lockUntil: +parsed.lockUntil || 0 };
+    }
+  }catch(e){}
+  return { fails: 0, lockUntil: 0 };
+}
+
+function saveLoginLockState(st){
+  try{ localStorage.setItem(LOGIN_LOCK_KEY, JSON.stringify(st)); }catch(e){}
+}
+
+function clearLoginLockState(){
+  try{ localStorage.removeItem(LOGIN_LOCK_KEY); }catch(e){}
+}
+
+function setLoginInputsLocked(locked){
+  ['uid', 'pw', 'loginBtn'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.disabled = !!locked;
+  });
+}
+
+function stopLoginCountdown(){
+  if(loginCountdownTimer){
+    clearInterval(loginCountdownTimer);
+    loginCountdownTimer = null;
+  }
+}
+
+function renderLoginLockCountdown(lockUntil){
+  stopLoginCountdown();
+  const box = document.getElementById('loginLockNotice');
+  const errEl = document.getElementById('err');
+  if(!box) return;
+
+  const update = () => {
+    const remainingMs = lockUntil - Date.now();
+    if(remainingMs <= 0){
+      stopLoginCountdown();
+      clearLoginLockState();
+      setLoginInputsLocked(false);
+      box.style.display = 'none';
+      box.innerHTML = '';
+      if(errEl) errEl.textContent = '';
+      return;
+    }
+    const totalSec = Math.ceil(remainingMs / 1000);
+    const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
+    const secs = String(totalSec % 60).padStart(2, '0');
+    setLoginInputsLocked(true);
+    if(errEl) errEl.textContent = '';
+    box.style.display = 'block';
+    box.innerHTML = `<div><b>🔒 Portal Locked for Security</b><div style="margin-top:3px;font-size:12px">Too many failed login attempts. Try again after:</div><div class="login-lock-timer">${mins}:${secs}</div></div>`;
+  };
+
+  update();
+  loginCountdownTimer = setInterval(update, 500);
+}
+
+function handleLocalLoginFailure(){
+  const st = getLoginLockState();
+  const nextFails = (st.fails || 0) + 1;
+  if(nextFails >= LOGIN_MAX_FAILS){
+    const lockUntil = Date.now() + LOGIN_LOCK_MS;
+    saveLoginLockState({ fails: 0, lockUntil });
+    renderLoginLockCountdown(lockUntil);
+  } else {
+    saveLoginLockState({ fails: nextFails, lockUntil: 0 });
+    if($('#err')) $('#err').textContent = 'Invalid ID or password.';
+  }
+}
+
+async function initLoginRateLimiter(){
+  const uidEl = document.getElementById('uid');
+  const pwEl = document.getElementById('pw');
+  if(!uidEl || !pwEl) return;
+
+  // Bind Enter key cleanly
+  [uidEl, pwEl].forEach(inp => {
+    inp.addEventListener('keydown', (e) => {
+      if(e.key === 'Enter'){
+        e.preventDefault();
+        login();
+      }
+    });
+  });
+
+  // Restore local lock if active
+  const localSt = getLoginLockState();
+  if(localSt.lockUntil > Date.now()){
+    renderLoginLockCountdown(localSt.lockUntil);
+  } else if(localSt.lockUntil > 0){
+    clearLoginLockState();
+  }
+
+  // Also check server IP lock status so refresh/incognito reflects lock
+  try{
+    const res = await fetch('/api/auth/login-status?_t=' + Date.now(), { cache: 'no-store' });
+    if(res.ok){
+      const d = await res.json();
+      if(d && d.locked && d.retry_after > 0){
+        const lockUntil = Date.now() + (d.retry_after * 1000);
+        saveLoginLockState({ fails: 0, lockUntil });
+        renderLoginLockCountdown(lockUntil);
+      }
+    }
+  }catch(e){}
+}
+initLoginRateLimiter();
+
+function showSecurityAuthLoader(){
+  if(document.getElementById('securityLoaderOverlay')) return;
+  if($('#err')) $('#err').textContent = '';
+  const portalLogo = (db && db.logo) ? db.logo : '';
+  const logoHtml = portalLogo
+    ? `<img src="${portalLogo}" alt="Portal Logo" class="security-logo-img">`
+    : `<span class="security-logo-fallback">IGYR</span>`;
+
+  const overlay = document.createElement('div');
+  overlay.id = 'securityLoaderOverlay';
+  overlay.className = 'security-loader-overlay';
+  overlay.innerHTML = `
+    <div class="security-loader">
+      <div class="security-circle">
+        <div class="security-ring"></div>
+        <div class="lock-icon">${logoHtml}</div>
+      </div>
+      <h3>Secure Authentication</h3>
+      <p>Checking your login credentials</p>
+      <div class="security-dots">
+        <span></span><span></span><span></span>
+      </div>
+      <small>Protected Login System</small>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+}
+
+async function completeAuthenticatedLogin(userObj, syncCloud=false){
+  clearLoginLockState();
+  stopLoginCountdown();
+  showSecurityAuthLoader();
+  const minDelay = new Promise(r => setTimeout(r, 1200));
+  if(syncCloud){
+    try{ await Promise.all([fetchFromTurso(true), minDelay]); }catch(e){ await minDelay; }
+  } else {
+    await minDelay;
+  }
+  const userToSave = Object.assign({}, userObj);
+  if(!userToSave.inst) userToSave.inst = getUserInstId(userToSave);
+  sessionStorage.setItem('u', JSON.stringify(userToSave));
+  sessionStorage.setItem('showWelcome', '1');
+  sessionStorage.removeItem('welcomed');
+  location.href = 'dashboard.html';
+}
+
 async function login(){
+  const st = getLoginLockState();
+  if(st.lockUntil > Date.now()){
+    renderLoginLockCountdown(st.lockUntil);
+    return;
+  }
+
   const rawId=val('uid'),cleanId=rawId.toLowerCase().replace(/\s+/g,'');
   const enteredPw=$('#pw').value;
   if($('#loginSuccessNotice')) $('#loginSuccessNotice').style.display='none';
+
+  if(!rawId || !enteredPw){
+    if($('#err')) $('#err').textContent='Username and password required.';
+    return;
+  }
   if($('#err')) $('#err').textContent='Authenticating...';
 
   try{
@@ -970,19 +1224,16 @@ async function login(){
     let data={};
     try{ data=JSON.parse(resText); }catch(e){ data={ ok:false, error:resText }; }
     if(res.ok && data.ok && data.user){
-      if($('#err')) $('#err').textContent='Loading all dashboard data... ⏳';
-      // CRITICAL FOR MOBILE: Download all data from cloud before navigating so mobile has everything!
-      try {
-        await fetchFromTurso(true);
-      } catch(e) {}
-      if(!data.user.inst) data.user.inst = getUserInstId(data.user);
-      sessionStorage.setItem('u',JSON.stringify(data.user));
-      sessionStorage.setItem('showWelcome','1');
-      sessionStorage.removeItem('welcomed');
-      location.href='dashboard.html';
+      await completeAuthenticatedLogin(data.user, true);
+      return;
+    } else if(res.status === 429 || (data && data.locked)){
+      const retrySec = +(data && data.retry_after) || 180;
+      const lockUntil = Date.now() + (retrySec * 1000);
+      saveLoginLockState({ fails: 0, lockUntil });
+      renderLoginLockCountdown(lockUntil);
       return;
     } else if(res.status === 401 || (data && data.ok === false)){
-      if($('#err')) $('#err').textContent = (data && data.error) || 'Invalid ID or password';
+      handleLocalLoginFailure();
       return;
     }
   }catch(err){
@@ -990,30 +1241,25 @@ async function login(){
   }
 
   if(cleanId === 'admin'){
-    if($('#err')) $('#err').textContent='Invalid ID or password';
+    handleLocalLoginFailure();
     return;
   }
 
   const u=db.users.find(x=>(x.id===rawId||x.id.toLowerCase()===rawId.toLowerCase()||x.id.toLowerCase()===cleanId||(x.name&&x.name.toLowerCase().trim()===rawId.toLowerCase().trim())||(x.name&&x.name.toLowerCase().replace(/\s+/g,'')===cleanId))&&(x.pw===enteredPw||(x.id==='igyr'&&enteredPw==='cutiee')));
-  if(!u){if($('#err'))$('#err').textContent='Invalid ID or password';return}
+  if(!u){handleLocalLoginFailure();return}
   if(u.role === 'admin' && u.id.toLowerCase() !== 'igyr'){
-    if($('#err'))$('#err').textContent='Invalid ID or password';
+    handleLocalLoginFailure();
     return;
   }
   // If institute was deleted, reject login
   if(u.role !== 'admin'){
     const userInst = u.inst || getUserInstId(u);
     if(userInst && db.insts && !db.insts.some(i => i.id === userInst || (i.id && i.id.toLowerCase() === String(userInst).toLowerCase()))){
-      if($('#err')) $('#err').textContent='Invalid ID or password';
+      handleLocalLoginFailure();
       return;
     }
   }
-  const userToSave = Object.assign({}, u);
-  if(!userToSave.inst) userToSave.inst = getUserInstId(userToSave);
-  sessionStorage.setItem('u',JSON.stringify(userToSave));
-  sessionStorage.setItem('showWelcome','1');
-  sessionStorage.removeItem('welcomed');
-  location.href='dashboard.html';
+  await completeAuthenticatedLogin(u, false);
 }
 function logout(){sessionStorage.removeItem('u');location.href='index.html'}
 function readFile(inp,cb){const f=inp.files[0];if(!f)return cb('','');const r=new FileReader();r.onload=()=>cb(r.result,f.name);r.readAsDataURL(f)}
@@ -1255,6 +1501,7 @@ function addSingleStudentBill(uid){
   const billDate = val('ledgerAddDate') || today();
 
   if(!db.bills) db.bills = [];
+if(!db.siteSettings) db.siteSettings = {};
   const billId = `b_${s.uid}_${year}_${month}`.toLowerCase();
   const existingIdx = db.bills.findIndex(b => b.id.toLowerCase() === billId);
   if(existingIdx >= 0){
@@ -1360,6 +1607,7 @@ function generateMonthlyBill(){
   }
 
   if(!db.bills) db.bills = [];
+if(!db.siteSettings) db.siteSettings = {};
   let addedCount = 0;
   targetStudents.forEach(s => {
     const debitAmt = (customAmt && +customAmt > 0) ? +customAmt : (+s.fee || 500);
@@ -1560,7 +1808,51 @@ admin:{
     </div>
   </div>
   <input type=file id=lg accept="image/*">
-  <button onclick="readFile($('#lg'),d=>{db.logo=d;save();setLogo();alert('Logo saved successfully!');go(tab)})">Upload & Save Logo</button></div>`
+  <button onclick="readFile($('#lg'),d=>{db.logo=d;save();setLogo();alert('Logo saved successfully!');go(tab)})">Upload & Save Logo</button></div>`,
+  'Settings':()=>{
+    const s = getSiteSettings();
+    const rawS = (db && db.siteSettings) ? db.siteSettings : {};
+    return `<div class=card>
+      <h3>⚙️ Platform Settings (Footer, Legal Text & Social Links)</h3>
+      <p style="font-size:13px;color:#64748b;margin:-6px 0 18px">Update the English text displayed in the login footer (About, Privacy Policy, Policies) and manage third-party social links.</p>
+
+      <div style="display:grid;gap:14px">
+        <div>
+          <label style="display:block;font-weight:700;font-size:13px;color:#1e293b;margin-bottom:6px">ℹ️ About Text (English)</label>
+          <textarea id="set_about" rows="4" placeholder="Write about the platform in English..." style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-family:inherit;font-size:13.5px;resize:vertical">${esc(rawS.about_text !== undefined && rawS.about_text !== '' ? rawS.about_text : s.about_text)}</textarea>
+        </div>
+
+        <div>
+          <label style="display:block;font-weight:700;font-size:13px;color:#1e293b;margin-bottom:6px">🔒 Privacy Policy Text (English)</label>
+          <textarea id="set_privacy" rows="5" placeholder="Enter your Privacy Policy in English text format..." style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-family:inherit;font-size:13.5px;resize:vertical">${esc(rawS.privacy_text !== undefined && rawS.privacy_text !== '' ? rawS.privacy_text : s.privacy_text)}</textarea>
+        </div>
+
+        <div>
+          <label style="display:block;font-weight:700;font-size:13px;color:#1e293b;margin-bottom:6px">📜 Policies / Terms Text (English)</label>
+          <textarea id="set_policies" rows="5" placeholder="Enter your Policies / Terms of Use in English text format..." style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-family:inherit;font-size:13.5px;resize:vertical">${esc(rawS.policies_text !== undefined && rawS.policies_text !== '' ? rawS.policies_text : s.policies_text)}</textarea>
+        </div>
+      </div>
+
+      <hr style="border:0;border-top:1px solid #e2e8f0;margin:22px 0">
+      <h4 style="margin:0 0 12px;color:#1e3a8a;font-size:15px">🌐 Third-Party Footer Social Media Links</h4>
+      <div class="grid">
+        <div>
+          <label style="display:block;font-weight:600;font-size:12.5px;color:#334155;margin-bottom:4px">📸 Instagram Link</label>
+          <input id="set_ig" type="url" value="${esc(rawS.social_instagram || '')}" placeholder="https://instagram.com/yourinstitute">
+        </div>
+        <div>
+          <label style="display:block;font-weight:600;font-size:12.5px;color:#334155;margin-bottom:4px">📘 Facebook Link</label>
+          <input id="set_fb" type="url" value="${esc(rawS.social_facebook || '')}" placeholder="https://facebook.com/yourinstitute">
+        </div>
+        <div>
+          <label style="display:block;font-weight:600;font-size:12.5px;color:#334155;margin-bottom:4px">💼 LinkedIn Link</label>
+          <input id="set_li" type="url" value="${esc(rawS.social_linkedin || '')}" placeholder="https://linkedin.com/company/yourinstitute">
+        </div>
+      </div>
+
+      <button type="button" onclick="saveAdminSettings()" style="margin-top:12px;padding:11px 22px;font-weight:700">💾 Save Settings</button>
+    </div>`;
+  }
 },
 institute:{
  'Classes & Subjects':()=>`${instStatsHeader()}<div class=card><h3>🏫 Manage Classes</h3>
@@ -4229,3 +4521,39 @@ function submitExam(id){
   alert('Exam Submitted Successfully!\n\nYour Score: '+sc+' out of '+e.qs.length);
   go(tab);
 }
+
+async function saveAdminSettings(){
+  const payload = {
+    about_text: ($('#set_about') ? $('#set_about').value : '').trim(),
+    privacy_text: ($('#set_privacy') ? $('#set_privacy').value : '').trim(),
+    policies_text: ($('#set_policies') ? $('#set_policies').value : '').trim(),
+    social_instagram: ($('#set_ig') ? $('#set_ig').value : '').trim(),
+    social_facebook: ($('#set_fb') ? $('#set_fb').value : '').trim(),
+    social_linkedin: ($('#set_li') ? $('#set_li').value : '').trim()
+  };
+
+  if(!db.siteSettings) db.siteSettings = {};
+  Object.assign(db.siteSettings, payload);
+  save(true);
+  syncPublicFooter();
+
+  try{
+    const res = await fetch('/api/site-settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if(!res.ok){
+      const errData = await res.json().catch(() => ({}));
+      uiToast(errData.error || 'Saved locally; server sync notice.', 'warning');
+      return;
+    }
+    uiToast('Platform Settings & Footer Links saved successfully!', 'success');
+  }catch(e){
+    uiToast('Saved locally; server sync offline.', 'warning');
+  }
+}
+
+window.saveAdminSettings = saveAdminSettings;
+window.openPublicDocModal = openPublicDocModal;
+window.handleSocialLinkClick = handleSocialLinkClick;

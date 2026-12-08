@@ -1,0 +1,240 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <!-- Sky & Atmosphere Gradients -->
+    <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#bfdbfe"/>
+      <stop offset="45%" stop-color="#e0f2fe"/>
+      <stop offset="82%" stop-color="#f0f9ff"/>
+      <stop offset="100%" stop-color="#fefce8"/>
+    </linearGradient>
+
+    <radialGradient id="sunGlow" cx="78%" cy="22%" r="42%">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.75"/>
+      <stop offset="35%" stop-color="#fde68a" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="hillFar" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#cbd5e1" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#e2e8f0" stop-opacity="0.25"/>
+    </linearGradient>
+
+    <linearGradient id="hillMid" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#bfdbfe" stop-opacity="0.2"/>
+    </linearGradient>
+
+    <linearGradient id="lawnGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#bbf7d0"/>
+      <stop offset="55%" stop-color="#86efac"/>
+      <stop offset="100%" stop-color="#4ade80"/>
+    </linearGradient>
+
+    <linearGradient id="courtyardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="50%" stop-color="#e2e8f0"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+
+    <linearGradient id="bldgLight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e2e8f0"/>
+    </linearGradient>
+
+    <linearGradient id="bldgBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+
+    <linearGradient id="glassGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.85"/>
+      <stop offset="50%" stop-color="#dbeafe" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.8"/>
+    </linearGradient>
+
+    <linearGradient id="roofGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e40af"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+
+    <linearGradient id="treeDark" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#22c55e"/>
+      <stop offset="100%" stop-color="#15803d"/>
+    </linearGradient>
+
+    <linearGradient id="treeLight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4ade80"/>
+      <stop offset="100%" stop-color="#16a34a"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Sky Background -->
+  <rect width="1600" height="900" fill="url(#skyGrad)"/>
+  <rect width="1600" height="900" fill="url(#sunGlow)"/>
+
+  <!-- Soft Clouds -->
+  <g fill="#ffffff" opacity="0.68">
+    <path d="M120 190 Q150 150 195 165 Q230 135 280 158 Q325 148 345 182 Q370 195 350 212 L115 212 Q95 202 120 190 Z"/>
+    <path d="M1120 155 Q1155 120 1205 135 Q1245 108 1300 130 Q1345 122 1368 152 Q1392 165 1372 180 L1115 180 Q1095 170 1120 155 Z"/>
+    <path d="M630 125 Q665 100 705 112 Q740 94 780 114 Q812 110 826 132 L625 132 Z" opacity="0.5"/>
+  </g>
+
+  <!-- Subtle Geometric Tech Halo Behind Center -->
+  <g opacity="0.16" stroke="#3b82f6" fill="none">
+    <circle cx="800" cy="430" r="270" stroke-width="1.5" stroke-dasharray="8 8"/>
+    <circle cx="800" cy="430" r="340" stroke-width="1"/>
+    <circle cx="800" cy="430" r="420" stroke-width="1" stroke-dasharray="4 12"/>
+  </g>
+
+  <!-- Far Hills -->
+  <path d="M0 610 Q240 530 520 575 T1060 565 T1600 545 L1600 900 L0 900 Z" fill="url(#hillFar)"/>
+  <path d="M0 645 Q320 580 680 618 T1300 595 T1600 620 L1600 900 L0 900 Z" fill="url(#hillMid)"/>
+
+  <!-- Distant Campus Central Hall (Softly blurred silhouette in center back) -->
+  <g opacity="0.55">
+    <rect x="610" y="540" width="380" height="115" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1.5"/>
+    <polygon points="595,540 800,485 1005,540" fill="#94a3b8"/>
+    <rect x="770" y="455" width="60" height="35" fill="#cbd5e1"/>
+    <polygon points="762,455 800,425 838,455" fill="#64748b"/>
+    <circle cx="800" cy="472" r="10" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+    <!-- Central Columns -->
+    <g fill="#ffffff" opacity="0.85">
+      <rect x="650" y="558" width="12" height="90"/>
+      <rect x="705" y="558" width="12" height="90"/>
+      <rect x="760" y="558" width="12" height="90"/>
+      <rect x="828" y="558" width="12" height="90"/>
+      <rect x="883" y="558" width="12" height="90"/>
+      <rect x="938" y="558" width="12" height="90"/>
+    </g>
+  </g>
+
+  <!-- Left Academic Building Wing & Clocktower -->
+  <g>
+    <!-- Main Left Wing -->
+    <rect x="-10" y="470" width="460" height="215" fill="url(#bldgLight)" stroke="#cbd5e1" stroke-width="2"/>
+    <polygon points="-20,470 220,400 465,470" fill="url(#roofGrad)"/>
+    <rect x="-10" y="465" width="465" height="10" fill="#1e3a8a"/>
+
+    <!-- Clock Tower -->
+    <rect x="330" y="295" width="96" height="390" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+    <rect x="322" y="290" width="112" height="12" fill="#1e3a8a"/>
+    <polygon points="326,290 378,208 430,290" fill="url(#roofGrad)"/>
+    <line x1="378" y1="185" x2="378" y2="210" stroke="#1e3a8a" stroke-width="4"/>
+    <circle cx="378" cy="183" r="5" fill="#f59e0b"/>
+    <!-- Tower Clock -->
+    <circle cx="378" cy="348" r="24" fill="#ffffff" stroke="#1e3a8a" stroke-width="4"/>
+    <line x1="378" y1="348" x2="378" y2="334" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>
+    <line x1="378" y1="348" x2="390" y2="352" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="378" cy="348" r="3" fill="#0f172a"/>
+    <!-- Tower Arched Window -->
+    <path d="M358 435 A20 20 0 0 1 398 435 L398 488 L358 488 Z" fill="url(#glassGrad)" stroke="#1e3a8a" stroke-width="2"/>
+    <path d="M358 545 A20 20 0 0 1 398 545 L398 605 L358 605 Z" fill="url(#glassGrad)" stroke="#1e3a8a" stroke-width="2"/>
+
+    <!-- Left Wing Windows Grid -->
+    <g fill="url(#glassGrad)" stroke="#94a3b8" stroke-width="1.5">
+      <!-- Top Row -->
+      <rect x="30" y="495" width="44" height="58" rx="4"/>
+      <rect x="94" y="495" width="44" height="58" rx="4"/>
+      <rect x="158" y="495" width="44" height="58" rx="4"/>
+      <rect x="222" y="495" width="44" height="58" rx="4"/>
+      <!-- Bottom Row -->
+      <rect x="30" y="575" width="44" height="62" rx="4"/>
+      <rect x="94" y="575" width="44" height="62" rx="4"/>
+      <rect x="158" y="575" width="44" height="62" rx="4"/>
+      <rect x="222" y="575" width="44" height="62" rx="4"/>
+    </g>
+    <!-- Window reflections -->
+    <g stroke="#ffffff" stroke-width="2" opacity="0.65">
+      <line x1="38" y1="504" x2="54" y2="520"/>
+      <line x1="102" y1="504" x2="118" y2="520"/>
+      <line x1="166" y1="504" x2="182" y2="520"/>
+      <line x1="230" y1="504" x2="246" y2="520"/>
+    </g>
+  </g>
+
+  <!-- Right Modern Smart Library & Tech Wing -->
+  <g>
+    <!-- Rear Stepped Block -->
+    <rect x="1140" y="445" width="470" height="240" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="2"/>
+    <rect x="1132" y="432" width="480" height="16" fill="url(#bldgBlue)" rx="3"/>
+    <!-- Modern Curved Glass Atrium -->
+    <path d="M1185 468 L1420 468 L1420 685 L1185 685 Z" fill="url(#glassGrad)" stroke="#1e3a8a" stroke-width="2"/>
+    <!-- Glass Grid Mullions -->
+    <g stroke="#ffffff" stroke-width="2.5" opacity="0.75">
+      <line x1="1244" y1="468" x2="1244" y2="685"/>
+      <line x1="1303" y1="468" x2="1303" y2="685"/>
+      <line x1="1362" y1="468" x2="1362" y2="685"/>
+      <line x1="1185" y1="522" x2="1420" y2="522"/>
+      <line x1="1185" y1="576" x2="1420" y2="576"/>
+      <line x1="1185" y1="630" x2="1420" y2="630"/>
+    </g>
+    <!-- Right Wing Side Columns & Windows -->
+    <rect x="1420" y="448" width="190" height="237" fill="url(#bldgLight)" stroke="#cbd5e1" stroke-width="2"/>
+    <g fill="url(#glassGrad)" stroke="#94a3b8" stroke-width="1.5">
+      <rect x="1448" y="478" width="52" height="62" rx="4"/>
+      <rect x="1520" y="478" width="52" height="62" rx="4"/>
+      <rect x="1448" y="562" width="52" height="62" rx="4"/>
+      <rect x="1520" y="562" width="52" height="62" rx="4"/>
+    </g>
+    <!-- Rooftop Solar Panels Accent -->
+    <polygon points="1220,432 1255,406 1355,406 1335,432" fill="#1d4ed8" stroke="#93c5fd" stroke-width="1.5"/>
+    <polygon points="1365,432 1400,406 1500,406 1480,432" fill="#1d4ed8" stroke="#93c5fd" stroke-width="1.5"/>
+  </g>
+
+  <!-- Campus Green Lawns & Courtyard -->
+  <path d="M0 660 Q400 635 800 650 T1600 645 L1600 900 L0 900 Z" fill="url(#lawnGrad)" opacity="0.72"/>
+  <path d="M0 715 Q420 675 800 688 T1600 705 L1600 900 L0 900 Z" fill="#86efac" opacity="0.5"/>
+
+  <!-- Central Paved Walkway Leading to Courtyard -->
+  <polygon points="735,650 865,650 1160,900 440,900" fill="url(#courtyardGrad)" opacity="0.92"/>
+  <line x1="800" y1="650" x2="800" y2="900" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="10 8"/>
+  <polygon points="735,650 742,650 452,900 440,900" fill="#cbd5e1"/>
+  <polygon points="858,650 865,650 1160,900 1148,900" fill="#cbd5e1"/>
+
+  <!-- Stylised Campus Trees (Foreground & Midground Framing) -->
+  <!-- Left Trees -->
+  <g>
+    <rect x="92" y="615" width="12" height="70" fill="#78350f" rx="3"/>
+    <circle cx="98" cy="585" r="46" fill="url(#treeDark)"/>
+    <circle cx="68" cy="605" r="34" fill="url(#treeLight)"/>
+    <circle cx="126" cy="602" r="34" fill="url(#treeLight)"/>
+
+    <rect x="260" y="635" width="10" height="52" fill="#78350f" rx="3"/>
+    <circle cx="265" cy="612" r="36" fill="url(#treeDark)"/>
+    <circle cx="244" cy="626" r="24" fill="url(#treeLight)"/>
+
+    <rect x="486" y="625" width="8" height="44" fill="#78350f" rx="2"/>
+    <ellipse cx="490" cy="605" rx="28" ry="34" fill="url(#treeLight)"/>
+  </g>
+
+  <!-- Right Trees -->
+  <g>
+    <rect x="1110" y="625" width="8" height="44" fill="#78350f" rx="2"/>
+    <ellipse cx="1114" cy="605" rx="28" ry="34" fill="url(#treeLight)"/>
+
+    <rect x="1310" y="630" width="10" height="58" fill="#78350f" rx="3"/>
+    <circle cx="1315" cy="605" r="40" fill="url(#treeDark)"/>
+    <circle cx="1288" cy="620" r="26" fill="url(#treeLight)"/>
+    <circle cx="1340" cy="620" r="26" fill="url(#treeLight)"/>
+
+    <rect x="1495" y="608" width="14" height="80" fill="#78350f" rx="3"/>
+    <circle cx="1502" cy="575" r="52" fill="url(#treeDark)"/>
+    <circle cx="1468" cy="598" r="36" fill="url(#treeLight)"/>
+    <circle cx="1534" cy="596" r="36" fill="url(#treeLight)"/>
+  </g>
+
+  <!-- Decorative Lamp Posts framing Lawn -->
+  <g stroke="#1e293b" stroke-width="3" fill="none">
+    <line x1="535" y1="675" x2="535" y2="745"/>
+    <circle cx="535" cy="672" r="7" fill="#fef08a" stroke="#f59e0b" stroke-width="2"/>
+    <line x1="1065" y1="675" x2="1065" y2="745"/>
+    <circle cx="1065" cy="672" r="7" fill="#fef08a" stroke="#f59e0b" stroke-width="2"/>
+  </g>
+
+  <!-- Soft Center Vignette / Light Wash so Login Card Stands Out Cleanly -->
+  <radialGradient id="centerSoftener" cx="50%" cy="48%" r="45%">
+    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.35"/>
+    <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+  </radialGradient>
+  <rect width="1600" height="900" fill="url(#centerSoftener)"/>
+</svg>
