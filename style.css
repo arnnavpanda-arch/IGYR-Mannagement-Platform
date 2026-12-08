@@ -1542,36 +1542,40 @@ button.custom-modal-close:hover,
     padding: 2px 5px !important;
     font-size: 10px !important;
   }
+}
+
 /* Public Login Header: Full width, no truncation, no trailing dots */
-body.public-page header.top,
-header.top:not(:has(.header-right)) {
-  justify-content: flex-start !important;
-}
+@media (max-width: 768px) {
+  body.public-page header.top,
+  header.top:not(:has(.header-right)) {
+    justify-content: flex-start !important;
+  }
 
-body.public-page header.top .header-left,
-header.top:not(:has(.header-right)) .header-left {
-  max-width: 100% !important;
-  flex: 1 !important;
-}
+  body.public-page header.top .header-left,
+  header.top:not(:has(.header-right)) .header-left {
+    max-width: 100% !important;
+    flex: 1 !important;
+  }
 
-body.public-page header.top #ttl,
-header.top:not(:has(.header-right)) #ttl {
-  max-width: none !important;
-  white-space: normal !important;
-  overflow: visible !important;
-  text-overflow: clip !important;
-  font-size: 15px !important;
-  line-height: 1.25 !important;
-}
+  body.public-page header.top #ttl,
+  header.top:not(:has(.header-right)) #ttl {
+    max-width: none !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    font-size: 15px !important;
+    line-height: 1.25 !important;
+  }
 
-body.public-page header.top .header-sub,
-header.top:not(:has(.header-right)) .header-sub {
-  max-width: none !important;
-  white-space: normal !important;
-  overflow: visible !important;
-  text-overflow: clip !important;
-  font-size: 11.5px !important;
-  line-height: 1.25 !important;
+  body.public-page header.top .header-sub,
+  header.top:not(:has(.header-right)) .header-sub {
+    max-width: none !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    font-size: 11.5px !important;
+    line-height: 1.25 !important;
+  }
 }
 
 /* Month-by-Month Dues Table matching reference image */
@@ -2021,5 +2025,280 @@ header.top:not(:has(.header-right)) .header-sub {
     padding: 10mm 15mm !important;
     border-radius: 0 !important;
     page-break-inside: avoid;
+  }
+}
+
+/* Public Login Page Whole Campus Photo Background (Static, No Girl) */
+body.public-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #dbeafe;
+}
+
+body.public-page main.center {
+  flex: 1;
+  min-height: calc(100vh - 130px);
+  background-color: #dbeafe;
+  background-image: url('../assets/login-bg.jpg?v=4.0');
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+body.public-page .card.login {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 22px 55px rgba(15, 23, 42, 0.22), 0 4px 18px rgba(37, 99, 235, 0.14);
+}
+
+/* Login Security Rate Limit Countdown Box */
+.login-lock-notice {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-left: 4px solid #dc2626;
+  border-radius: 10px;
+  color: #991b1b;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.login-lock-timer {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-family: monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.login button:disabled,
+.login input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Full-Width Lower Footer matching Header */
+.public-footer {
+  width: 100%;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+  color: #e2e8f0;
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  z-index: 100;
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.16);
+  box-sizing: border-box;
+}
+
+.footer-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.footer-left a {
+  color: #e2e8f0;
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: color 0.15s ease;
+}
+
+.footer-left a:hover {
+  color: #93c5fd;
+  text-decoration: underline;
+}
+
+.footer-sep {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.footer-center {
+  font-size: 12.5px;
+  color: #93c5fd;
+  font-weight: 500;
+}
+
+.footer-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.social-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition: background 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+}
+
+.social-icon-btn:hover {
+  background: #2563eb;
+  border-color: #93c5fd;
+  transform: translateY(-1px);
+}
+
+@media (max-width: 768px) {
+  body.public-page main.center {
+    background-attachment: scroll;
+    min-height: calc(100vh - 125px);
+  }
+
+  .public-footer {
+    padding: 12px 16px;
+    justify-content: center;
+    text-align: center;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .footer-left,
+  .footer-right {
+    justify-content: center;
+  }
+}
+
+/* Secure Authentication Loader Overlay & Card */
+.security-loader-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.security-loader {
+  text-align: center;
+  font-family: Arial, sans-serif;
+  padding: 35px;
+  background: #ffffff;
+  border-radius: 20px;
+  width: 100%;
+  max-width: 320px;
+  margin: auto;
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.15);
+  box-sizing: border-box;
+}
+
+.security-circle {
+  width: 75px;
+  height: 75px;
+  position: relative;
+  margin: auto;
+}
+
+.security-ring {
+  position: absolute;
+  inset: 0;
+  border: 4px solid #dbeafe;
+  border-top-color: #2563eb;
+  border-radius: 50%;
+  animation: securitySpin 1s linear infinite;
+}
+
+.lock-icon {
+  position: absolute;
+  inset: 6px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.security-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
+
+.security-logo-fallback {
+  font-size: 14px;
+  font-weight: 800;
+  color: #2563eb;
+  letter-spacing: 0.5px;
+}
+
+.security-loader h3 {
+  color: #1e293b;
+  margin: 22px 0 8px;
+  font-size: 19px;
+}
+
+.security-loader p {
+  color: #64748b;
+  font-size: 13px;
+  margin: 0;
+}
+
+.security-dots {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  margin: 20px;
+}
+
+.security-dots span {
+  width: 8px;
+  height: 8px;
+  background: #2563eb;
+  border-radius: 50%;
+  animation: securityBounce 0.6s infinite alternate;
+}
+
+.security-dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.security-dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+.security-loader small {
+  color: #16a34a;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+@keyframes securitySpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes securityBounce {
+  to {
+    transform: translateY(-7px);
   }
 }
