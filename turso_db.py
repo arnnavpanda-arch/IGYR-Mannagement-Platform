@@ -463,6 +463,7 @@ def get_full_db(force_refresh: bool = False) -> Dict[str, Any]:
         "social_linkedin": config_dict.get("social_linkedin", ""),
         "maintenance_mode": config_dict.get("maintenance_mode", "0"),
         "maintenance_message": config_dict.get("maintenance_message", ""),
+        "maintenance_progress": config_dict.get("maintenance_progress", "0"),
         "forgot_password_enabled": config_dict.get("forgot_password_enabled", "1"),
     }
 
@@ -1167,6 +1168,7 @@ SITE_SETTING_KEYS = (
     "social_linkedin",
     "maintenance_mode",
     "maintenance_message",
+    "maintenance_progress",
     "forgot_password_enabled",
 )
 
@@ -1190,7 +1192,7 @@ def save_site_settings(settings: Dict[str, Any]) -> Dict[str, str]:
 def get_soc_controls() -> Dict[str, Any]:
     """Read SOC operational controls (maintenance mode, forgot password gate, blocked IPs)."""
     rows = query(
-        "SELECT key, value FROM system_config WHERE key IN ('maintenance_mode', 'maintenance_message', 'forgot_password_enabled', 'blocked_ips');"
+        "SELECT key, value FROM system_config WHERE key IN ('maintenance_mode', 'maintenance_message', 'maintenance_progress', 'forgot_password_enabled', 'blocked_ips');"
     )
     cfg = {r["key"]: (r.get("value") or "") for r in rows}
     blocked_raw = cfg.get("blocked_ips", "[]") or "[]"
@@ -1200,9 +1202,14 @@ def get_soc_controls() -> Dict[str, Any]:
             blocked = []
     except Exception:
         blocked = []
+    try:
+        prog = max(0, min(100, int(float(str(cfg.get("maintenance_progress", "0") or "0").strip()))))
+    except Exception:
+        prog = 0
     return {
         "maintenance_mode": str(cfg.get("maintenance_mode", "0")).strip() == "1",
         "maintenance_message": cfg.get("maintenance_message") or "We are currently performing scheduled maintenance. Please check back shortly.",
+        "maintenance_progress": prog,
         "forgot_password_enabled": str(cfg.get("forgot_password_enabled", "1")).strip() != "0",
         "blocked_ips": [str(ip).strip() for ip in blocked if str(ip).strip()],
     }

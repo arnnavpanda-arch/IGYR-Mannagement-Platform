@@ -966,6 +966,10 @@ function setLogo(){
   document.querySelectorAll('#leftLogo,#midLogo').forEach(e => {
     e.innerHTML = activeLogo ? `<img src="${activeLogo}" alt="Logo">` : 'LOGO';
   });
+  const maintLogoEl = document.getElementById('maintBrandLogo');
+  if(maintLogoEl){
+    maintLogoEl.src = (db && db.logo) ? db.logo : 'assets/igyr-logo.jpg';
+  }
 }
 setLogo();
 
@@ -1047,26 +1051,60 @@ function applySocControls(){
   const ss = (db && db.siteSettings) ? db.siteSettings : {};
   const maintOn = String(ss.maintenance_mode || '0') === '1';
   const fpOn = String(ss.forgot_password_enabled === undefined ? '1' : ss.forgot_password_enabled) !== '0';
+  let prog = parseInt(ss.maintenance_progress || '0', 10);
+  if(isNaN(prog)) prog = 0;
+  prog = Math.max(0, Math.min(100, prog));
 
   const loginCard = document.getElementById('loginCard');
-  const maintCard = document.getElementById('maintenanceCard');
+  const maintScreen = document.getElementById('maintenanceScreen');
   const maintText = document.getElementById('maintenanceMsgText');
+  const maintLogo = document.getElementById('maintBrandLogo');
+  const maintProgText = document.getElementById('maintenanceProgressText');
+  const maintProgBar = document.getElementById('maintenanceProgressBar');
   const fpWrap = document.getElementById('forgotPwWrap');
 
-  if(loginCard && maintCard){
-    loginCard.style.display = maintOn ? 'none' : 'block';
-    maintCard.style.display = maintOn ? 'block' : 'none';
+  if(maintLogo){
+    maintLogo.src = (db && db.logo) ? db.logo : 'assets/igyr-logo.jpg';
+  }
+  if(maintScreen){
+    maintScreen.style.display = maintOn ? 'flex' : 'none';
+    if(document.body) document.body.classList.toggle('is-maintenance', maintOn);
+    if(loginCard) loginCard.style.display = maintOn ? 'none' : 'block';
     if(maintText){
-      maintText.textContent = (ss.maintenance_message || '').trim() || 'We are currently performing scheduled maintenance to improve your experience. Please check back shortly.';
+      maintText.textContent = (ss.maintenance_message || '').trim() || 'IGYR Smart Management System is undergoing scheduled updates to enhance performance and security. Please check back shortly. Thank you for your patience.';
     }
+    if(maintProgText) maintProgText.textContent = prog + '%';
+    if(maintProgBar) maintProgBar.style.width = prog + '%';
   }
   if(fpWrap){
     fpWrap.style.display = fpOn ? 'block' : 'none';
   }
 }
 
+let socPublicPollTimer = null;
+async function pollSocPublicStatus(){
+  if(!document.getElementById('maintenanceScreen')) return;
+  try{
+    const res = await fetch('/api/soc/public-status?_t=' + Date.now(), { cache: 'no-store' });
+    if(!res.ok) return;
+    const data = await res.json();
+    if(data && data.ok){
+      if(!db.siteSettings) db.siteSettings = {};
+      db.siteSettings.maintenance_mode = data.maintenance_mode ? '1' : '0';
+      if(data.maintenance_message !== undefined) db.siteSettings.maintenance_message = data.maintenance_message;
+      if(data.maintenance_progress !== undefined) db.siteSettings.maintenance_progress = String(data.maintenance_progress);
+      db.siteSettings.forgot_password_enabled = data.forgot_password_enabled === false ? '0' : '1';
+      applySocControls();
+    }
+  }catch(e){}
+}
+
 syncPublicFooter();
 applySocControls();
+if(document.getElementById('maintenanceScreen')){
+  pollSocPublicStatus();
+  socPublicPollTimer = setInterval(pollSocPublicStatus, 4000);
+}
 
 /* ---------- Login Rate Limiting (3 continuous fails -> 3-min lock) ---------- */
 const LOGIN_LOCK_KEY = 'igyr_login_lock';
@@ -1266,6 +1304,7 @@ async function login(){
       if(!db.siteSettings) db.siteSettings = {};
       db.siteSettings.maintenance_mode = '1';
       if(data && data.error) db.siteSettings.maintenance_message = data.error;
+      if(data && data.maintenance_progress !== undefined) db.siteSettings.maintenance_progress = String(data.maintenance_progress);
       applySocControls();
       if($('#err')) $('#err').textContent = (data && data.error) || 'Portal is under maintenance.';
       return;

@@ -169,6 +169,26 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
             self._send_json({"ok": True, "locked": locked, "retry_after": retry_after})
             return
 
+        # Lightweight Public Status for Live Maintenance / Upgrade Progress Polling
+        if path == "/api/soc/public-status":
+            try:
+                controls = turso_db.get_soc_controls()
+            except Exception:
+                controls = {
+                    "maintenance_mode": False,
+                    "maintenance_message": "We are currently performing scheduled maintenance. Please check back shortly.",
+                    "maintenance_progress": 0,
+                    "forgot_password_enabled": True,
+                }
+            self._send_json({
+                "ok": True,
+                "maintenance_mode": bool(controls.get("maintenance_mode")),
+                "maintenance_message": controls.get("maintenance_message", ""),
+                "maintenance_progress": controls.get("maintenance_progress", 0),
+                "forgot_password_enabled": bool(controls.get("forgot_password_enabled", True)),
+            })
+            return
+
         # Live Telemetry for Cyber Operating Centre (SOC)
         if path == "/api/soc/telemetry":
             now = time.time()
@@ -248,6 +268,7 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
                 self._send_json({
                     "ok": False,
                     "maintenance": True,
+                    "maintenance_progress": controls.get("maintenance_progress", 0),
                     "error": controls.get("maintenance_message") or "Portal is currently under maintenance."
                 }, status=HTTPStatus.SERVICE_UNAVAILABLE)
                 return
