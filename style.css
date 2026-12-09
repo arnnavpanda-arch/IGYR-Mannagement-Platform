@@ -2302,3 +2302,304 @@ body.public-page .card.login {
     transform: translateY(-7px);
   }
 }
+
+/* Full-Page Responsive SOC Maintenance Mode */
+body.is-maintenance {
+  overflow: hidden;
+  background: #ffffff;
+}
+
+body.is-maintenance > header.top,
+body.is-maintenance > main.center,
+body.is-maintenance > footer.public-footer {
+  display: none !important;
+}
+
+.maint-fullpage {
+  position: fixed;
+  inset: 0;
+  z-index: 99990;
+  background: radial-gradient(circle at 50% 85%, #eff6ff 0%, #ffffff 55%);
+  color: #0f172a;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: clamp(14px, 2.2vw, 26px) clamp(16px, 4vw, 48px);
+  box-sizing: border-box;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+.maint-topbar {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.maint-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.maint-logo-img {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  object-fit: contain;
+  background: #ffffff;
+  padding: 3px;
+  border: 2px solid #bfdbfe;
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.16);
+  flex-shrink: 0;
+}
+
+.maint-brand-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  line-height: 1.18;
+}
+
+.maint-brand-title {
+  font-size: clamp(20px, 2.4vw, 25px);
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: 0.5px;
+}
+
+.maint-brand-sub {
+  font-size: clamp(10px, 1vw, 11.5px);
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #475569;
+}
+
+.maint-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.maint-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.25);
+  animation: maintDotPulse 1.8s ease-in-out infinite;
+}
+
+.maint-center {
+  width: 100%;
+  max-width: 720px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 8px 0 14px;
+}
+
+.maint-illustration-wrap {
+  width: 100%;
+  max-width: min(490px, 94vw);
+  margin: 0 auto 10px;
+}
+
+.maint-scene-svg {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: clamp(185px, 34vh, 290px);
+  display: block;
+  margin: 0 auto;
+}
+
+.maint-title {
+  margin: 0 0 10px;
+  font-size: clamp(22px, 3.2vw, 31px);
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.4px;
+  line-height: 1.2;
+}
+
+.maint-message {
+  margin: 0 0 22px;
+  font-size: clamp(13.5px, 1.5vw, 15.5px);
+  color: #64748b;
+  line-height: 1.65;
+  max-width: 580px;
+}
+
+.maint-progress-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 10px 18px 12px;
+  min-width: min(290px, 92%);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+}
+
+.maint-progress-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 8px;
+}
+
+.maint-progress-label span {
+  font-weight: 800;
+  color: #1d4ed8;
+}
+
+.maint-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.maint-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #3b82f6 0%, #60a5fa 50%, #2563eb 100%);
+  background-size: 200% 100%;
+  transition: width 0.55s ease;
+  animation: maintBarShimmer 2.2s linear infinite;
+}
+
+.maint-footer {
+  width: 100%;
+  text-align: center;
+  font-size: 12.5px;
+  color: #64748b;
+  padding-top: 8px;
+}
+
+.maint-footer a {
+  color: #334155;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.maint-footer a:hover {
+  text-decoration: underline;
+}
+
+/* Working Model Animations */
+.maint-crane-hoist {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: maintCraneLift 4.2s ease-in-out infinite;
+}
+
+.maint-node-pulse {
+  animation: maintNodePulse 2.4s ease-in-out infinite;
+}
+
+.maint-bar-pulse {
+  animation: maintBarFade 2s ease-in-out infinite alternate;
+}
+
+.maint-net-links {
+  animation: maintDashFlow 6s linear infinite;
+}
+
+.maint-wave-line {
+  stroke-dasharray: 160;
+  animation: maintWaveTrace 3.5s ease-in-out infinite;
+}
+
+@keyframes maintCraneLift {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(14px) rotate(0.4deg); }
+}
+
+@keyframes maintNodePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.58; }
+}
+
+@keyframes maintBarFade {
+  from { opacity: 0.65; }
+  to { opacity: 1; }
+}
+
+@keyframes maintDashFlow {
+  to { stroke-dashoffset: -42; }
+}
+
+@keyframes maintWaveTrace {
+  0% { stroke-dashoffset: 32; opacity: 0.8; }
+  50% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: -32; opacity: 0.85; }
+}
+
+@keyframes maintBarShimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+@keyframes maintDotPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.88); }
+}
+
+@media (max-width: 600px) {
+  .maint-topbar {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .maint-brand {
+    justify-content: center;
+  }
+  .maint-logo-img {
+    width: 64px;
+    height: 64px;
+  }
+  .maint-pill-badge {
+    padding: 5px 12px;
+    font-size: 11.5px;
+  }
+  .maint-scene-svg {
+    max-height: clamp(160px, 30vh, 220px);
+  }
+  .maint-illustration-wrap {
+    margin-bottom: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .maint-crane-hoist,
+  .maint-node-pulse,
+  .maint-bar-pulse,
+  .maint-net-links,
+  .maint-wave-line,
+  .maint-progress-fill,
+  .maint-pill-dot {
+    animation: none !important;
+  }
+}
