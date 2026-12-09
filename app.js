@@ -57,6 +57,7 @@ function isUserEditingForm(){
 function applyDashboardSync(force=false){
   setLogo();
   if(typeof syncPublicFooter === 'function') syncPublicFooter();
+  if(typeof applySocControls === 'function') applySocControls();
   if(typeof U!=='undefined'&&U){
     if(!U.inst){
       U.inst=getUserInstId(U);
@@ -454,6 +455,11 @@ let fpState = {
 };
 
 function openForgotPasswordModal(){
+  const ss = (db && db.siteSettings) ? db.siteSettings : {};
+  if(String(ss.forgot_password_enabled === undefined ? '1' : ss.forgot_password_enabled) === '0'){
+    uiAlert('Password Recovery Disabled', 'Forgot Password is currently turned OFF by the Cyber Operating Centre (SOC). Please contact your administrator.');
+    return;
+  }
   closeCustomModal();
   fpState = { step: 1, email: '', maskedEmail: '', uid: '', name: '', role: '', otp: '' };
   renderFpStep();
@@ -926,7 +932,7 @@ function getEffectiveLogo(){
     const currentUser = (U && U.id) ? U : (typeof me === 'function' ? me() : null);
     if(currentUser){
       if(currentUser.role === 'admin'){
-        return (db && db.logo) ? db.logo : '';
+        return (db && db.logo) ? db.logo : 'assets/igyr-logo.jpg';
       }
       const instId = getUserInstId(currentUser);
       if(instId && db && db.insts){
@@ -943,9 +949,9 @@ function getEffectiveLogo(){
       return '';
     }
     // Public screen (not logged in): Always return system logo!
-    return (db && db.logo) ? db.logo : '';
+    return (db && db.logo) ? db.logo : 'assets/igyr-logo.jpg';
   }catch(e){
-    return (db && db.logo) ? db.logo : '';
+    return (db && db.logo) ? db.logo : 'assets/igyr-logo.jpg';
   }
 }
 
@@ -953,7 +959,7 @@ function setLogo(){
   const isPublicPage = !$('#view') || !(typeof me === 'function' && me());
   let activeLogo = '';
   if(isPublicPage){
-    activeLogo = (db && db.logo) ? db.logo : '';
+    activeLogo = (db && db.logo) ? db.logo : 'assets/igyr-logo.jpg';
   } else {
     activeLogo = getEffectiveLogo();
   }
@@ -1036,7 +1042,31 @@ function openPublicDocModal(kind){
   };
   uiAlert(titles[kind] || 'Information', bodyMap[kind] || '');
 }
+
+function applySocControls(){
+  const ss = (db && db.siteSettings) ? db.siteSettings : {};
+  const maintOn = String(ss.maintenance_mode || '0') === '1';
+  const fpOn = String(ss.forgot_password_enabled === undefined ? '1' : ss.forgot_password_enabled) !== '0';
+
+  const loginCard = document.getElementById('loginCard');
+  const maintCard = document.getElementById('maintenanceCard');
+  const maintText = document.getElementById('maintenanceMsgText');
+  const fpWrap = document.getElementById('forgotPwWrap');
+
+  if(loginCard && maintCard){
+    loginCard.style.display = maintOn ? 'none' : 'block';
+    maintCard.style.display = maintOn ? 'block' : 'none';
+    if(maintText){
+      maintText.textContent = (ss.maintenance_message || '').trim() || 'We are currently performing scheduled maintenance to improve your experience. Please check back shortly.';
+    }
+  }
+  if(fpWrap){
+    fpWrap.style.display = fpOn ? 'block' : 'none';
+  }
+}
+
 syncPublicFooter();
+applySocControls();
 
 /* ---------- Login Rate Limiting (3 continuous fails -> 3-min lock) ---------- */
 const LOGIN_LOCK_KEY = 'igyr_login_lock';
@@ -1160,7 +1190,7 @@ initLoginRateLimiter();
 function showSecurityAuthLoader(){
   if(document.getElementById('securityLoaderOverlay')) return;
   if($('#err')) $('#err').textContent = '';
-  const portalLogo = (db && db.logo) ? db.logo : '';
+  const portalLogo = (db && db.logo) ? db.logo : 'assets/igyr-logo.jpg';
   const logoHtml = portalLogo
     ? `<img src="${portalLogo}" alt="Portal Logo" class="security-logo-img">`
     : `<span class="security-logo-fallback">IGYR</span>`;
@@ -1231,6 +1261,16 @@ async function login(){
     try{ data=JSON.parse(resText); }catch(e){ data={ ok:false, error:resText }; }
     if(res.ok && data.ok && data.user){
       await completeAuthenticatedLogin(data.user, true);
+      return;
+    } else if(res.status === 503 || (data && data.maintenance)){
+      if(!db.siteSettings) db.siteSettings = {};
+      db.siteSettings.maintenance_mode = '1';
+      if(data && data.error) db.siteSettings.maintenance_message = data.error;
+      applySocControls();
+      if($('#err')) $('#err').textContent = (data && data.error) || 'Portal is under maintenance.';
+      return;
+    } else if(res.status === 403){
+      if($('#err')) $('#err').textContent = (data && data.error) || 'Access denied by security policy.';
       return;
     } else if(res.status === 429 || (data && data.locked)){
       const retrySec = +(data && data.retry_after) || 180;

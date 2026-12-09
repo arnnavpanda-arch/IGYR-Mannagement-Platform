@@ -384,6 +384,15 @@ def init_db():
             status TEXT NOT NULL,
             monitor TEXT
         );""",
+        """CREATE TABLE IF NOT EXISTS security_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp TEXT NOT NULL,
+            event_type TEXT NOT NULL,
+            severity TEXT NOT NULL,
+            ip TEXT,
+            user_id TEXT,
+            details TEXT
+        );""",
         # Seed default Super Admin (igyr / cutiee) with encrypted password
         ("""INSERT INTO users (id, pw, role, name, inst) VALUES (?, ?, 'admin', 'Super Admin', NULL)
             ON CONFLICT(id) DO UPDATE SET pw=excluded.pw, role='admin', name='Super Admin', inst=NULL;""",
@@ -452,6 +461,9 @@ def get_full_db(force_refresh: bool = False) -> Dict[str, Any]:
         "social_instagram": config_dict.get("social_instagram", ""),
         "social_facebook": config_dict.get("social_facebook", ""),
         "social_linkedin": config_dict.get("social_linkedin", ""),
+        "maintenance_mode": config_dict.get("maintenance_mode", "0"),
+        "maintenance_message": config_dict.get("maintenance_message", ""),
+        "forgot_password_enabled": config_dict.get("forgot_password_enabled", "1"),
     }
 
     # 2. Users
@@ -1153,6 +1165,9 @@ SITE_SETTING_KEYS = (
     "social_instagram",
     "social_facebook",
     "social_linkedin",
+    "maintenance_mode",
+    "maintenance_message",
+    "forgot_password_enabled",
 )
 
 def save_site_settings(settings: Dict[str, Any]) -> Dict[str, str]:
@@ -1171,4 +1186,36 @@ def save_site_settings(settings: Dict[str, Any]) -> Dict[str, str]:
         execute_batch(stmts)
         invalidate_db_cache()
     return saved
+
+def get_soc_controls() -> Dict[str, Any]:
+    """Read SOC operational controls (maintenance mode, forgot password gate, blocked IPs)."""
+    rows = query(
+        "SELECT key, value FROM system_config WHERE key IN ('maintenance_mode', 'maintenance_message', 'forgot_password_enabled', 'blocked_ips');"
+    )
+    cfg = {r["key"]: (r.get("value") or "") for r in rows}
+    blocked_raw = cfg.get("blocked_ips", "[]") or "[]"
+    try:
+        blocked = json.loads(blocked_raw)
+        if not isinstance(blocked, list):
+            blocked = []
+    except Exception:
+        blocked = []
+    return {
+        "maintenance_mode": str(cfg.get("maintenance_mode", "0")).strip() == "1",
+        "maintenance_message": cfg.get("maintenance_message") or "We are currently performing scheduled maintenance. Please check back shortly.",
+        "forgot_password_enabled": str(cfg.get("forgot_password_enabled", "1")).strip() != "0",
+        "blocked_ips": [str(ip).strip() for ip in blocked if str(ip).strip()],
+    }
+
+def log_security_event(event_type: str, severity: str = "INFO", ip: str = "", user_id: str = "", details: str = "") -> None:
+    """Record a security/audit event for the Cyber Operating Centre (SOC)."""
+    try:
+        from datetime import datetime, timezone
+        ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+        execute(
+            "INSERT INTO security_logs (timestamp, event_type, severity, ip, user_id, details) VALUES (?, ?, ?, ?, ?, ?);",
+            [ts, str(event_type), str(severity), str(ip or ""), str(user_id or ""), str(details or "")[:500]]
+        )
+    except Exception:
+        pass
 

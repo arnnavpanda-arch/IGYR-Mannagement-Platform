@@ -23,6 +23,7 @@ BASE_DIR = Path(__file__).resolve().parent
 
 # In-memory OTP storage for password reset: { email_lower: { otp, user_id, role, name, expires_at, verified } }
 OTP_STORE = {}
+SERVER_START_TIME = time.time()
 
 # In-memory login rate limiter: 3 consecutive failed attempts -> 3-minute (180s) lockout
 LOGIN_LOCK_SECONDS = 180
@@ -168,6 +169,33 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
             self._send_json({"ok": True, "locked": locked, "retry_after": retry_after})
             return
 
+        # Live Telemetry for Cyber Operating Centre (SOC)
+        if path == "/api/soc/telemetry":
+            now = time.time()
+            locked_ips = []
+            with LOGIN_RATE_LOCK:
+                for ip_addr, entry in list(LOGIN_RATE_LIMIT.items()):
+                    if entry.get("locked_until", 0) > now:
+                        locked_ips.append({
+                            "ip": ip_addr,
+                            "remaining_seconds": max(1, int(math.ceil(entry["locked_until"] - now)))
+                        })
+            active_otps = sum(1 for v in OTP_STORE.values() if v.get("expires_at", 0) > now)
+            try:
+                controls = turso_db.get_soc_controls()
+            except Exception:
+                controls = {}
+            self._send_json({
+                "ok": True,
+                "uptime_seconds": int(now - SERVER_START_TIME),
+                "database": "Local SQLite (Offline-ready)" if turso_db._USE_LOCAL_SQLITE else "Turso (libsql)",
+                "active_locked_ips": locked_ips,
+                "active_otp_sessions": active_otps,
+                "rate_limit": {"max_attempts": LOGIN_MAX_FAILS, "lock_seconds": LOGIN_LOCK_SECONDS},
+                "controls": controls,
+            })
+            return
+
         # Full Database State Sync
         if path == "/api/db":
             try:
@@ -201,10 +229,29 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
     def _handle_post(self, path, parsed):
         body = self._read_json_body()
 
-        # Auth: Login with 3-attempt -> 3-minute rate-limit lockout
+        # Auth: Login with SOC Maintenance, IP Blocklist, and 3-attempt -> 3-minute rate-limit lockout
         if path == "/api/auth/login":
             client_ip = self._get_client_ip()
             now = time.time()
+            try:
+                controls = turso_db.get_soc_controls()
+            except Exception:
+                controls = {"maintenance_mode": False, "maintenance_message": "", "blocked_ips": []}
+
+            if client_ip in controls.get("blocked_ips", []):
+                turso_db.log_security_event("BLOCKED_IP_ATTEMPT", "HIGH", client_ip, body.get("uid", ""), "Login blocked by SOC IP blocklist")
+                self._send_json({"ok": False, "error": "Access denied by Cyber Operating Centre (SOC)."}, status=HTTPStatus.FORBIDDEN)
+                return
+
+            if controls.get("maintenance_mode"):
+                turso_db.log_security_event("MAINTENANCE_BLOCKED_LOGIN", "INFO", client_ip, body.get("uid", ""), "Login attempt during Maintenance Mode")
+                self._send_json({
+                    "ok": False,
+                    "maintenance": True,
+                    "error": controls.get("maintenance_message") or "Portal is currently under maintenance."
+                }, status=HTTPStatus.SERVICE_UNAVAILABLE)
+                return
+
             with LOGIN_RATE_LOCK:
                 entry = LOGIN_RATE_LIMIT.setdefault(client_ip, {"fails": 0, "locked_until": 0.0})
                 if entry["locked_until"] > now:
@@ -230,14 +277,17 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
                 if user:
                     with LOGIN_RATE_LOCK:
                         LOGIN_RATE_LIMIT.pop(client_ip, None)
+                    turso_db.log_security_event("LOGIN_SUCCESS", "INFO", client_ip, user["id"], f"Authenticated ({user['role']})")
                     self._send_json({"ok": True, "user": user})
                 else:
                     with LOGIN_RATE_LOCK:
                         entry = LOGIN_RATE_LIMIT.setdefault(client_ip, {"fails": 0, "locked_until": 0.0})
                         entry["fails"] += 1
-                        if entry["fails"] >= LOGIN_MAX_FAILS:
+                        fail_count = entry["fails"]
+                        if fail_count >= LOGIN_MAX_FAILS:
                             entry["locked_until"] = time.time() + LOGIN_LOCK_SECONDS
                             entry["fails"] = 0
+                            turso_db.log_security_event("RATE_LIMIT_LOCKOUT", "HIGH", client_ip, uid, f"Locked for {LOGIN_LOCK_SECONDS}s after {LOGIN_MAX_FAILS} continuous failures")
                             self._send_json({
                                 "ok": False,
                                 "locked": True,
@@ -245,6 +295,7 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
                                 "error": "Too many failed attempts."
                             }, status=HTTPStatus.TOO_MANY_REQUESTS)
                             return
+                    turso_db.log_security_event("LOGIN_FAILED", "WARN", client_ip, uid, f"Invalid credentials (attempt {fail_count}/{LOGIN_MAX_FAILS})")
                     # Strictly show only invalid credentials message on attempts 1 and 2 (no warning!)
                     self._send_json({"ok": False, "error": "Invalid ID or password."}, status=HTTPStatus.UNAUTHORIZED)
             except Exception as e:
@@ -253,6 +304,19 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
 
         # Forgot Password: 1. Send OTP
         if path == "/api/auth/forgot-password/send-otp":
+            client_ip = self._get_client_ip()
+            try:
+                controls = turso_db.get_soc_controls()
+            except Exception:
+                controls = {"forgot_password_enabled": True, "blocked_ips": []}
+            if client_ip in controls.get("blocked_ips", []):
+                turso_db.log_security_event("BLOCKED_IP_ATTEMPT", "HIGH", client_ip, body.get("email", ""), "OTP request blocked by SOC IP blocklist")
+                self._send_json({"ok": False, "error": "Access denied by security policy."}, status=HTTPStatus.FORBIDDEN)
+                return
+            if not controls.get("forgot_password_enabled", True):
+                turso_db.log_security_event("OTP_BLOCKED_BY_SOC", "WARN", client_ip, body.get("email", ""), "Blocked while Forgot Password disabled in SOC")
+                self._send_json({"ok": False, "error": "Password recovery is currently disabled by Cyber Operating Centre (SOC)."}, status=HTTPStatus.FORBIDDEN)
+                return
             email_or_id = body.get("email", "").strip()
             if not email_or_id:
                 self._send_json({"ok": False, "error": "Registered Email Address or User ID is required."}, status=HTTPStatus.BAD_REQUEST)
@@ -303,6 +367,7 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
                     self._send_json({"ok": False, "error": f"Failed to send email: {mail_err}"}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
                     return
 
+                turso_db.log_security_event("OTP_REQUESTED", "INFO", client_ip, user["uid"], f"OTP emailed to {mask_email(target_email)}")
                 self._send_json({
                     "ok": True,
                     "message": f"Verification code sent to {mask_email(target_email)}",
@@ -318,6 +383,13 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
 
         # Forgot Password: 2. Verify OTP
         if path == "/api/auth/forgot-password/verify-otp":
+            client_ip = self._get_client_ip()
+            try:
+                if not turso_db.get_soc_controls().get("forgot_password_enabled", True):
+                    self._send_json({"ok": False, "error": "Password recovery is disabled by SOC."}, status=HTTPStatus.FORBIDDEN)
+                    return
+            except Exception:
+                pass
             email = body.get("email", "").strip().lower()
             otp = body.get("otp", "").strip()
             if not email or not otp:
@@ -335,6 +407,7 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
                 return
 
             if entry["otp"] != otp:
+                turso_db.log_security_event("OTP_FAILED", "WARN", client_ip, entry.get("user_id", email), "Incorrect OTP entered")
                 self._send_json({"ok": False, "error": "Incorrect OTP code. Please check the 6-digit code sent to your email."}, status=HTTPStatus.BAD_REQUEST)
                 return
 
@@ -350,6 +423,13 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
 
         # Forgot Password: 3. Reset Password
         if path == "/api/auth/forgot-password/reset":
+            client_ip = self._get_client_ip()
+            try:
+                if not turso_db.get_soc_controls().get("forgot_password_enabled", True):
+                    self._send_json({"ok": False, "error": "Password recovery is disabled by SOC."}, status=HTTPStatus.FORBIDDEN)
+                    return
+            except Exception:
+                pass
             email = body.get("email", "").strip().lower()
             otp = body.get("otp", "").strip()
             new_pw = body.get("new_pw", "").strip()
@@ -391,6 +471,7 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
                     print(f"[SMTP Warning] Confirmation email error: {e}")
 
                 del OTP_STORE[email]
+                turso_db.log_security_event("PASSWORD_RESET_SUCCESS", "INFO", client_ip, user_id, "Password updated via OTP verification")
                 self._send_json({
                     "ok": True,
                     "message": "Password changed successfully! You can now log in with your new password.",
@@ -416,6 +497,18 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
                 self._send_json({"ok": True, "settings": saved, "version": turso_db._DB_VERSION})
             except Exception as e:
                 self._send_json({"ok": False, "error": str(e)}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
+
+        # Clear IP rate-limit lock from SOC
+        if path == "/api/soc/unlock-ip":
+            target_ip = str(body.get("ip", "")).strip()
+            with LOGIN_RATE_LOCK:
+                if target_ip:
+                    LOGIN_RATE_LIMIT.pop(target_ip, None)
+                else:
+                    LOGIN_RATE_LIMIT.clear()
+            turso_db.log_security_event("IP_RATE_LIMIT_CLEARED", "INFO", self._get_client_ip(), "SOC", f"Unlocked IP: {target_ip or 'ALL'}")
+            self._send_json({"ok": True, "unlocked": target_ip or "ALL"})
             return
 
         # Update Institute Logo directly

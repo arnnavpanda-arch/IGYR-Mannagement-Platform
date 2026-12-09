@@ -56,12 +56,13 @@
   }
   </script>
 
-  <link rel="stylesheet" href="css/style.css?v=4.2">
+  <link rel="icon" type="image/jpeg" href="assets/igyr-logo.jpg">
+  <link rel="stylesheet" href="css/style.css?v=4.3">
 </head>
 <body class="public-page">
   <header class="top">
     <div class="header-left">
-      <div class="logo" id="leftLogo">LOGO</div>
+      <div class="logo" id="leftLogo"><img src="assets/igyr-logo.jpg" alt="IGYR Logo"></div>
       <div>
         <h1 id="ttl">IGYR Smart Platform</h1>
         <div class="header-sub">Institute, Teacher & Student Portal</div>
@@ -70,18 +71,26 @@
   </header>
   <main class="center">
     <div style="display:flex;flex-direction:column;align-items:center;width:100%;max-width:380px">
-      <div class="card login" style="width:100%;margin-bottom:0">
-        <div class="logo mid" id="midLogo">LOGO</div>
+      <div id="loginCard" class="card login" style="width:100%;margin-bottom:0">
+        <div class="logo mid" id="midLogo"><img src="assets/igyr-logo.jpg" alt="IGYR Logo"></div>
         <h2>Portal Login</h2>
         <input id="uid" placeholder="User ID / Name" autocomplete="off">
         <input id="pw" type="password" placeholder="Password">
         <button id="loginBtn" onclick="login()">Sign In</button>
-        <div>
+        <div id="forgotPwWrap">
           <a href="#" class="forgot-link" onclick="openForgotPasswordModal(); return false;">Forgot password?</a>
         </div>
         <p id="err" class="err"></p>
         <div id="loginLockNotice" class="login-lock-notice" style="display:none"></div>
         <div id="loginSuccessNotice" style="display:none;width:100%"></div>
+      </div>
+
+      <div id="maintenanceCard" class="card login maintenance-card" style="display:none;width:100%;margin-bottom:0">
+        <div class="maintenance-icon">🛠️</div>
+        <div class="maintenance-badge">Scheduled Maintenance</div>
+        <h2>Portal Under Maintenance</h2>
+        <p id="maintenanceMsgText" class="maintenance-msg">We are performing scheduled maintenance to improve your experience. Please check back shortly.</p>
+        <div class="maintenance-status-pill">🟢 Auto-checking portal availability...</div>
       </div>
     </div>
   </main>
@@ -114,6 +123,6 @@
       </a>
     </div>
   </footer>
-  <script src="js/app.js?v=4.2"></script></script></script>
+  <script src="js/app.js?v=4.4"></script>
 </body>
 </html>
