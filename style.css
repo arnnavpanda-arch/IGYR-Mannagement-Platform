@@ -2040,7 +2040,7 @@ body.public-page main.center {
   flex: 1;
   min-height: calc(100vh - 130px);
   background-color: #dbeafe;
-  background-image: url('../assets/login-bg.jpg?v=4.0');
+  background-image: url('../assets/login-bg.jpg?v=4.2');
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;

@@ -242,7 +242,13 @@ setInterval(()=>fetchFromTurso(false), 1500);
 // Instant Sync on window focus, mobile unlock, screen touch, and page visibility changes
 let lastTouchSyncTime = 0;
 ['focus', 'pageshow', 'online'].forEach(evt => {
-  window.addEventListener(evt, () => fetchFromTurso(true));
+  window.addEventListener(evt, (ev) => {
+    if(ev && ev.persisted){
+      if(typeof setLogo === 'function') setLogo();
+      if(typeof syncPublicFooter === 'function') syncPublicFooter();
+    }
+    fetchFromTurso(true);
+  });
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') fetchFromTurso(true);
@@ -1808,7 +1814,7 @@ admin:{
     </div>
   </div>
   <input type=file id=lg accept="image/*">
-  <button onclick="readFile($('#lg'),d=>{db.logo=d;save();setLogo();alert('Logo saved successfully!');go(tab)})">Upload & Save Logo</button></div>`,
+  <button onclick="readFile($('#lg'),async d=>{db.logo=d;save(true);setLogo();try{await fetch('/api/site-settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({logo:d})});}catch(e){}uiToast('Logo saved successfully!','success');go(tab)})">Upload & Save Logo</button></div>`,
   'Settings':()=>{
     const s = getSiteSettings();
     const rawS = (db && db.siteSettings) ? db.siteSettings : {};

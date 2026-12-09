@@ -48,6 +48,14 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
             directory = str(BASE_DIR)
         super().__init__(*args, directory=directory, **kwargs)
 
+    def end_headers(self):
+        buf = b"".join(getattr(self, "_headers_buffer", []))
+        if b"Cache-Control:" not in buf:
+            self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
+            self.send_header("Pragma", "no-cache")
+            self.send_header("Expires", "0")
+        super().end_headers()
+
     def _get_client_ip(self):
         """Determine client IP safely across local and reverse-proxied deployments."""
         if hasattr(self, "headers") and self.headers:
@@ -169,9 +177,17 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
                 self._send_json({"ok": False, "error": str(e)}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
             return
 
-        # Default static file routing
-        if self.path == "/" or self.path == "":
+        # Default static file routing (no stale 304/cache responses)
+        req_clean = parsed.path.rstrip("/")
+        if req_clean in ("", "/index"):
             self.path = "/index.html"
+        elif req_clean == "/dashboard":
+            self.path = "/dashboard.html"
+
+        if hasattr(self, "headers") and self.headers:
+            for hdr in ("If-Modified-Since", "If-None-Match"):
+                if hdr in self.headers:
+                    del self.headers[hdr]
 
         super().do_GET()
 

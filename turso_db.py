@@ -1146,6 +1146,7 @@ def delete_announcement(ann_id: Optional[Any] = None, inst: Optional[str] = None
     return False
 
 SITE_SETTING_KEYS = (
+    "logo",
     "about_text",
     "privacy_text",
     "policies_text",
