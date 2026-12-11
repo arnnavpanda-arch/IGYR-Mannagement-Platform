@@ -294,7 +294,7 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
                 self._send_json({"ok": False, "error": "Username and password required."}, status=HTTPStatus.BAD_REQUEST)
                 return
             try:
-                user = turso_db.authenticate_user(uid, pw)
+                user = turso_db.authenticate_user(uid, pw, allow_admin=False)
                 if user:
                     with LOGIN_RATE_LOCK:
                         LOGIN_RATE_LIMIT.pop(client_ip, None)
@@ -316,11 +316,22 @@ class IgyrRequestHandler(SimpleHTTPRequestHandler):
                                 "error": "Too many failed attempts."
                             }, status=HTTPStatus.TOO_MANY_REQUESTS)
                             return
-                    turso_db.log_security_event("LOGIN_FAILED", "WARN", client_ip, uid, f"Invalid credentials (attempt {fail_count}/{LOGIN_MAX_FAILS})")
+                    turso_db.log_security_event("LOGIN_FAILED", "WARN", client_ip, uid, f"Invalid credentials or admin blocked on public portal (attempt {fail_count}/{LOGIN_MAX_FAILS})")
                     # Strictly show only invalid credentials message on attempts 1 and 2 (no warning!)
                     self._send_json({"ok": False, "error": "Invalid ID or password."}, status=HTTPStatus.UNAUTHORIZED)
             except Exception as e:
                 self._send_json({"ok": False, "error": str(e)}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
+            return
+
+        # Exchange Single-Use SOC Handoff Ticket for Super Admin Dashboard Session
+        if path == "/api/auth/soc-exchange":
+            client_ip = self._get_client_ip()
+            ticket = str(body.get("ticket", "") or "").strip()
+            user = turso_db.consume_soc_admin_ticket(ticket, actor_ip=client_ip)
+            if user:
+                self._send_json({"ok": True, "user": user})
+            else:
+                self._send_json({"ok": False, "error": "Invalid or expired SOC Admin login ticket."}, status=HTTPStatus.UNAUTHORIZED)
             return
 
         # Forgot Password: 1. Send OTP

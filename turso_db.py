@@ -21,8 +21,13 @@ def _get_local_conn() -> sqlite3.Connection:
     global _LOCAL_CONN
     if _LOCAL_CONN is None:
         db_path = Path(__file__).resolve().parent / "local_db.sqlite"
-        _LOCAL_CONN = sqlite3.connect(str(db_path), check_same_thread=False)
+        _LOCAL_CONN = sqlite3.connect(str(db_path), timeout=20.0, check_same_thread=False)
         _LOCAL_CONN.row_factory = sqlite3.Row
+        try:
+            _LOCAL_CONN.execute("PRAGMA journal_mode=WAL;")
+            _LOCAL_CONN.execute("PRAGMA busy_timeout=15000;")
+        except Exception:
+            pass
     return _LOCAL_CONN
 
 def _turso_args_to_py(args: List[Dict[str, Any]]) -> List[Any]:
@@ -90,6 +95,7 @@ def _execute_sqlite_pipeline(requests: List[Dict[str, Any]]) -> Dict[str, Any]:
                     results.append({"type": "error", "error": str(e)})
             elif req_type == "close":
                 conn.commit()
+        conn.commit()
         return {"results": results}
     except Exception as e:
         conn.rollback()
@@ -1006,9 +1012,10 @@ def delete_class(inst: str, name: str) -> None:
     execute_batch(stmts)
     invalidate_db_cache()
 
-def authenticate_user(raw_id: str, pw: str) -> Optional[Dict[str, Any]]:
+def authenticate_user(raw_id: str, pw: str, allow_admin: bool = False) -> Optional[Dict[str, Any]]:
     """Authenticate user with ID and encrypted password verification.
-    STRICT RULE: For admin role, ONLY user ID 'igyr' and password 'cutiee' is allowed."""
+    STRICT RULE: Super Admin (role='admin') logins are blocked on the public portal (allow_admin=False)
+    and must authenticate through the SOC Cyber Operating Centre."""
     clean_id = raw_id.strip().lower().replace(" ", "")
     if clean_id == "admin":
         return None
@@ -1018,6 +1025,8 @@ def authenticate_user(raw_id: str, pw: str) -> Optional[Dict[str, Any]]:
         [raw_id.strip(), clean_id, raw_id.strip().lower(), clean_id]
     )
     for u in rows:
+        if u.get("role") == "admin" and not allow_admin:
+            continue
         # Guarantee no other user can authenticate as admin except igyr
         if u.get("role") == "admin" and u.get("id").lower() != "igyr":
             continue
@@ -1225,4 +1234,35 @@ def log_security_event(event_type: str, severity: str = "INFO", ip: str = "", us
         )
     except Exception:
         pass
+
+
+def consume_soc_admin_ticket(raw_ticket: str, actor_ip: str = "") -> Optional[Dict[str, Any]]:
+    """Verify and consume a single-use SOC Super Admin handoff ticket from shared system_config."""
+    clean_ticket = (raw_ticket or "").strip()
+    if not clean_ticket or len(clean_ticket) < 16:
+        return None
+    ticket_hash = hashlib.sha256(clean_ticket.encode("utf-8")).hexdigest()
+    key = f"soc_admin_ticket_{ticket_hash}"
+    try:
+        rows = query("SELECT value FROM system_config WHERE key = ?;", [key])
+        if not rows:
+            return None
+        execute("DELETE FROM system_config WHERE key = ?;", [key])
+        payload = json.loads(rows[0].get("value") or "{}")
+        if int(payload.get("exp", 0)) < int(time.time()):
+            log_security_event("SOC_ADMIN_TICKET_EXPIRED", "WARN", actor_ip, "", "Expired SOC Super Admin handoff ticket rejected")
+            return None
+        user_obj = payload.get("user") or {}
+        if user_obj.get("role") != "admin":
+            return None
+        result = {
+            "id": str(user_obj.get("id") or "igyr"),
+            "role": "admin",
+            "name": str(user_obj.get("name") or "Super Admin"),
+            "inst": str(user_obj.get("inst") or ""),
+        }
+        log_security_event("SOC_ADMIN_PORTAL_OPENED", "INFO", actor_ip, result["id"], "Super Admin Dashboard opened via SOC Admin Login")
+        return result
+    except Exception:
+        return None
 

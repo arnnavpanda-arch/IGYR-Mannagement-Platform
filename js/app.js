@@ -1,6 +1,6 @@
 /* IGYR-Smart Management Platform - synced with Python backend & Turso Cloud DB */
 const $=s=>document.querySelector(s);
-let db=JSON.parse(localStorage.getItem('igyr')||'null')||{logo:'',users:[{id:'igyr',pw:'cutiee',role:'admin',name:'Super Admin'}],insts:[],classes:[],subjects:[],students:[],att:[],pays:[],tt:[],mats:[],ann:[],exams:[],res:[],bills:[]};
+let db=JSON.parse(localStorage.getItem('igyr')||'null')||{logo:'',users:[],insts:[],classes:[],subjects:[],students:[],att:[],pays:[],tt:[],mats:[],ann:[],exams:[],res:[],bills:[]};
 if(!db.bills) db.bills = [];
 if(!db.siteSettings) db.siteSettings = {};
 let U=null, tab=null;
@@ -1298,6 +1298,10 @@ async function login(){
     let data={};
     try{ data=JSON.parse(resText); }catch(e){ data={ ok:false, error:resText }; }
     if(res.ok && data.ok && data.user){
+      if(data.user.role === 'admin'){
+        handleLocalLoginFailure();
+        return;
+      }
       await completeAuthenticatedLogin(data.user, true);
       return;
     } else if(res.status === 503 || (data && data.maintenance)){
@@ -1325,14 +1329,13 @@ async function login(){
     console.warn('API login request error, checking local store:', err);
   }
 
-  if(cleanId === 'admin'){
+  if(cleanId === 'admin' || cleanId === 'igyr'){
     handleLocalLoginFailure();
     return;
   }
 
-  const u=db.users.find(x=>(x.id===rawId||x.id.toLowerCase()===rawId.toLowerCase()||x.id.toLowerCase()===cleanId||(x.name&&x.name.toLowerCase().trim()===rawId.toLowerCase().trim())||(x.name&&x.name.toLowerCase().replace(/\s+/g,'')===cleanId))&&(x.pw===enteredPw||(x.id==='igyr'&&enteredPw==='cutiee')));
-  if(!u){handleLocalLoginFailure();return}
-  if(u.role === 'admin' && u.id.toLowerCase() !== 'igyr'){
+  const u=db.users.find(x=>(x.id===rawId||x.id.toLowerCase()===rawId.toLowerCase()||x.id.toLowerCase()===cleanId||(x.name&&x.name.toLowerCase().trim()===rawId.toLowerCase().trim())||(x.name&&x.name.toLowerCase().replace(/\s+/g,'')===cleanId))&&(x.pw===enteredPw));
+  if(!u || u.role === 'admin'){
     handleLocalLoginFailure();
     return;
   }
@@ -3132,6 +3135,26 @@ function enterDashboard(){
 
 async function initDashboard(){
   if(!$('#view')) return;
+  try{
+    const params = new URLSearchParams(window.location.search || '');
+    const socTicket = (params.get('soc_ticket') || '').trim();
+    if(socTicket){
+      const exRes = await fetch('/api/auth/soc-exchange', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ ticket: socTicket })
+      });
+      const exData = await exRes.json();
+      if(exRes.ok && exData && exData.ok && exData.user){
+        sessionStorage.setItem('u', JSON.stringify(exData.user));
+        sessionStorage.setItem('showWelcome', '1');
+        sessionStorage.removeItem('welcomed');
+      } else {
+        sessionStorage.removeItem('u');
+      }
+      try{ window.history.replaceState({}, '', window.location.pathname || '/dashboard'); }catch(e){}
+    }
+  }catch(e){}
   U=me();
   if(!U){ location.href='index.html'; return; }
 
