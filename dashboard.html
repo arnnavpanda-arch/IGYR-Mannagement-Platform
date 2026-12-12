@@ -12,11 +12,19 @@
   <meta http-equiv="Expires" content="0">
   <meta name="google-site-verification" content="68Wt2TwpaGdrpZnHpcIdKtiDwegBlJz_mPjM4hovRrI" />
   <link rel="icon" type="image/jpeg" href="assets/igyr-logo.jpg">
-  <link rel="stylesheet" href="css/style.css?v=4.3">
+  <link rel="stylesheet" href="css/style.css?v=4.8">
 </head>
 <body>
   <!-- Full Screen Welcome Overlay -->
   <div id="fullScreenWelcome" class="fullscreen-welcome" style="display:none!important"></div>
+
+  <!-- Full Screen Logout Banner Overlay -->
+  <section id="logoutScreen" class="logout-fullpage" style="display:none" aria-live="polite">
+    <div class="logout-banner-frame">
+      <img src="assets/logout-banner.jpg" alt="You have been logged out! Thanks for Using IGYR Smart System!" class="logout-banner-img">
+      <button type="button" id="logoutBannerLoginBtn" class="logout-banner-login-btn" onclick="goToLoginPage()" aria-label="Login" title="Go to Login Page"></button>
+    </div>
+  </section>
 
   <!-- Normal Dashboard Application -->
   <div id="dashboardApp" style="display:block">
@@ -50,6 +58,6 @@
       </main>
     </div>
   </div>
-  <script src="js/app.js?v=4.7"></script>
+  <script src="js/app.js?v=4.8"></script>
 </body>
 </html>

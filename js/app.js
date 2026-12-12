@@ -1265,6 +1265,7 @@ async function completeAuthenticatedLogin(userObj, syncCloud=false){
   }
   const userToSave = Object.assign({}, userObj);
   if(!userToSave.inst) userToSave.inst = getUserInstId(userToSave);
+  sessionStorage.removeItem('igyr_logged_out');
   sessionStorage.setItem('u', JSON.stringify(userToSave));
   sessionStorage.setItem('showWelcome', '1');
   sessionStorage.removeItem('welcomed');
@@ -1349,7 +1350,33 @@ async function login(){
   }
   await completeAuthenticatedLogin(u, false);
 }
-function logout(){sessionStorage.removeItem('u');location.href='index.html'}
+function showLogoutBannerScreen(){
+  const ls = document.getElementById('logoutScreen');
+  if(!ls){
+    location.href = 'index.html';
+    return;
+  }
+  const app = document.getElementById('dashboardApp');
+  const wel = document.getElementById('fullScreenWelcome');
+  if(app) app.style.display = 'none';
+  if(wel) wel.style.setProperty('display', 'none', 'important');
+  if(document.body) document.body.classList.add('is-logged-out');
+  ls.style.display = 'flex';
+}
+function logout(){
+  sessionStorage.removeItem('u');
+  sessionStorage.removeItem('showWelcome');
+  sessionStorage.removeItem('welcomed');
+  sessionStorage.setItem('igyr_logged_out', '1');
+  U = null;
+  showLogoutBannerScreen();
+}
+function goToLoginPage(){
+  sessionStorage.removeItem('igyr_logged_out');
+  location.href = 'index.html';
+}
+window.logout = logout;
+window.goToLoginPage = goToLoginPage;
 function readFile(inp,cb){const f=inp.files[0];if(!f)return cb('','');const r=new FileReader();r.onload=()=>cb(r.result,f.name);r.readAsDataURL(f)}
 function readText(inp,cb){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>cb(r.result);r.readAsText(f)}
 
@@ -3146,6 +3173,7 @@ async function initDashboard(){
       });
       const exData = await exRes.json();
       if(exRes.ok && exData && exData.ok && exData.user){
+        sessionStorage.removeItem('igyr_logged_out');
         sessionStorage.setItem('u', JSON.stringify(exData.user));
         sessionStorage.setItem('showWelcome', '1');
         sessionStorage.removeItem('welcomed');
@@ -3156,7 +3184,14 @@ async function initDashboard(){
     }
   }catch(e){}
   U=me();
-  if(!U){ location.href='index.html'; return; }
+  if(!U){
+    if(sessionStorage.getItem('igyr_logged_out') === '1'){
+      showLogoutBannerScreen();
+      return;
+    }
+    location.href='index.html';
+    return;
+  }
 
   // Always fetch fresh data from Turso Cloud on dashboard load so other devices' changes show on the very first load!
   try{
